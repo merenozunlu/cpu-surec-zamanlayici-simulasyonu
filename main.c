@@ -161,17 +161,33 @@ void sjf_calistir(int n, int no[], int gelis[], int cpu[], int bitis[]) {
  */
 void surecleri_oku(int *n, int no[], int gelis[], int cpu[], int *zaman_dilimi) {
     int i;
-    printf("Surec sayisini giriniz: ");
-    scanf("%d", n);
+
+    do {
+        printf("Surec sayisini giriniz (1-%d): ", MAKS_SUREC);
+        scanf("%d", n);
+        if (*n < 1 || *n > MAKS_SUREC) {
+            printf("Hata: Surec sayisi 1 ile %d arasinda olmalidir!\n", MAKS_SUREC);
+        }
+    } while (*n < 1 || *n > MAKS_SUREC);
 
     for (i = 0; i < *n; i++) {
         no[i] = i + 1;
-        printf("P%d Gelis Zamani ve CPU Suresini giriniz (orn: 0 5): ", no[i]);
-        scanf("%d %d", &gelis[i], &cpu[i]);
+        do {
+            printf("P%d Gelis Zamani (>=0) ve CPU Suresini (>=1) giriniz (orn: 0 5): ", no[i]);
+            scanf("%d %d", &gelis[i], &cpu[i]);
+            if (gelis[i] < 0 || cpu[i] <= 0) {
+                printf("Hata: Gelis zamani negatif olamaz, CPU suresi en az 1 olmalidir!\n");
+            }
+        } while (gelis[i] < 0 || cpu[i] <= 0);
     }
 
-    printf("Round Robin icin Zaman Dilimi (Quantum) giriniz: ");
-    scanf("%d", zaman_dilimi);
+    do {
+        printf("Round Robin icin Zaman Dilimi (Quantum >= 1) giriniz: ");
+        scanf("%d", zaman_dilimi);
+        if (*zaman_dilimi <= 0) {
+            printf("Hata: Zaman dilimi en az 1 olmalidir!\n");
+        }
+    } while (*zaman_dilimi <= 0);
 }
 
 /*
@@ -336,6 +352,10 @@ void round_robin_calistir(int n, int no[], int gelis[], int cpu[], int bitis[], 
 
     for (i = 0; i < n; i++) {
         kalan_sure[i] = cpu[i];
+        if (kalan_sure[i] <= 0) {
+            bitis[i] = gelis[i];
+            biten_sayisi++;
+        }
     }
 
     while (biten_sayisi < n) {
