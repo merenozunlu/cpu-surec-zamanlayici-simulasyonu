@@ -2,7 +2,7 @@
 
 #define MAKS_SUREC 50
 #define MAKS_GANTT 500
-//Abdullah Arslan, Muemmer Eren Özünlü, Taha Yasin Karateke
+//Abdullah Arslan, Muammer Eren Özünlü, Taha Yasin Karateke
 /*1260505042 1260505013 1260505001 NO'lu öğrenciler tarafından hazırlanmıştır.*/
 /* 
  * İzin verilen Global Değişkenler:
@@ -41,12 +41,16 @@ void gantt_ekle(int surec_no, int baslangic, int bitis) {
     }
 
     /* Eğer aynı süreç kesintisiz devam ediyorsa mevcut Gantt bloğunun bitişini uzat */
-    if (gantt_sayisi > 0 && gantt_surec[gantt_sayisi - 1] == surec_no) {
+    if (gantt_sayisi > 0 && gantt_sayisi <= MAKS_GANTT &&
+        gantt_surec[gantt_sayisi - 1] == surec_no) {
         gantt_bitis[gantt_sayisi - 1] = bitis;
     } else {
-        gantt_surec[gantt_sayisi] = surec_no;
-        gantt_baslangic[gantt_sayisi] = baslangic;
-        gantt_bitis[gantt_sayisi] = bitis;
+        /* Dizi taşmasın diye yalnızca MAKS_GANTT kadar blok saklanır; sayaç yine artar */
+        if (gantt_sayisi < MAKS_GANTT) {
+            gantt_surec[gantt_sayisi] = surec_no;
+            gantt_baslangic[gantt_sayisi] = baslangic;
+            gantt_bitis[gantt_sayisi] = bitis;
+        }
         gantt_sayisi++;
     }
 
@@ -66,8 +70,15 @@ void gantt_ekle(int surec_no, int baslangic, int bitis) {
  */
 void gantt_yazdir(void) {
     int i;
+    int yazilacak = gantt_sayisi;
+
+    /* Saklanan blok sayısı MAKS_GANTT'ı geçemez */
+    if (yazilacak > MAKS_GANTT) {
+        yazilacak = MAKS_GANTT;
+    }
+
     printf("\nGantt Semasi:\n");
-    for (i = 0; i < gantt_sayisi; i++) {
+    for (i = 0; i < yazilacak; i++) {
         if (gantt_surec[i] == 0) {
             printf("[BOS %d-%d] ", gantt_baslangic[i], gantt_bitis[i]);
         } else {
@@ -75,9 +86,13 @@ void gantt_yazdir(void) {
         }
 
         /* Her satırda en fazla 6 blok kuralı */
-        if ((i + 1) % 6 == 0 || i == gantt_sayisi - 1) {
+        if ((i + 1) % 6 == 0 || i == yazilacak - 1) {
             printf("\n");
         }
+    }
+
+    if (gantt_sayisi > MAKS_GANTT) {
+        printf("(Uyari: Gantt semasinin yalnizca ilk %d blogu gosterildi.)\n", MAKS_GANTT);
     }
 }
 
@@ -156,38 +171,90 @@ void sjf_calistir(int n, int no[], int gelis[], int cpu[], int bitis[]) {
 
 /*
  * Yazan: Abdullah Arslan
- * Açıklama: Kullanıcıdan süreç sayısını, her sürecin geliş zamanını, CPU süresini
- * ve Round Robin için zaman dilimi (quantum) değerini okur.
+ * Açıklama: Klavyeden bir tam sayı okur ve adresi verilen değişkene yazar.
+ * Başarılıysa 1 döndürür. Sayı yerine harf gibi geçersiz bir şey girilirse
+ * o satırın kalanını atlar ve 0 döndürür (böylece scanf aynı harfi tekrar tekrar
+ * okumaya çalışıp sonsuz döngüye girmez). Girdi tamamen bittiyse (EOF) -1 döndürür.
  */
-void surecleri_oku(int *n, int no[], int gelis[], int cpu[], int *zaman_dilimi) {
+int tamsayi_oku(int *deger) {
+    int sonuc;
+    int karakter;
+
+    sonuc = scanf("%d", deger);
+    if (sonuc == 1) {
+        return 1;
+    }
+    if (sonuc == EOF) {
+        return -1;
+    }
+
+    /* Hatalı satırı satır sonuna kadar atla */
+    do {
+        karakter = getchar();
+    } while (karakter != '\n' && karakter != EOF);
+
+    if (karakter == EOF) {
+        return -1;
+    }
+    return 0;
+}
+
+/*
+ * Yazan: Abdullah Arslan
+ * Açıklama: Kullanıcıdan süreç sayısını, her sürecin geliş zamanını, CPU süresini
+ * ve Round Robin için zaman dilimi (quantum) değerini okur. n ve zaman_dilimi
+ * pointer ile alınır çünkü okunan değerler main'deki değişkenlere yazılmalıdır.
+ * Geçersiz değerlerde (harf, aralık dışı sayı) hata yazıp aynı değeri tekrar ister.
+ * Başarılıysa 1, girdi beklenmedik şekilde biterse 0 döndürür.
+ */
+int surecleri_oku(int *n, int no[], int gelis[], int cpu[], int *zaman_dilimi) {
     int i;
+    int durum;
+    int gecerli;
 
     do {
         printf("Surec sayisini giriniz (1-%d): ", MAKS_SUREC);
-        scanf("%d", n);
-        if (*n < 1 || *n > MAKS_SUREC) {
-            printf("Hata: Surec sayisi 1 ile %d arasinda olmalidir!\n", MAKS_SUREC);
+        durum = tamsayi_oku(n);
+        if (durum == -1) {
+            return 0;
         }
-    } while (*n < 1 || *n > MAKS_SUREC);
+        gecerli = (durum == 1 && *n >= 1 && *n <= MAKS_SUREC);
+        if (!gecerli) {
+            printf("Hata: Surec sayisi 1 ile %d arasinda bir tam sayi olmalidir!\n", MAKS_SUREC);
+        }
+    } while (!gecerli);
 
     for (i = 0; i < *n; i++) {
         no[i] = i + 1;
         do {
             printf("P%d Gelis Zamani (>=0) ve CPU Suresini (>=1) giriniz (orn: 0 5): ", no[i]);
-            scanf("%d %d", &gelis[i], &cpu[i]);
-            if (gelis[i] < 0 || cpu[i] <= 0) {
+            durum = tamsayi_oku(&gelis[i]);
+            if (durum == 1) {
+                durum = tamsayi_oku(&cpu[i]);
+            }
+            if (durum == -1) {
+                return 0;
+            }
+            gecerli = (durum == 1 && gelis[i] >= 0 && cpu[i] >= 1);
+            if (!gecerli) {
                 printf("Hata: Gelis zamani negatif olamaz, CPU suresi en az 1 olmalidir!\n");
             }
-        } while (gelis[i] < 0 || cpu[i] <= 0);
+        } while (!gecerli);
     }
 
     do {
         printf("Round Robin icin Zaman Dilimi (Quantum >= 1) giriniz: ");
-        scanf("%d", zaman_dilimi);
-        if (*zaman_dilimi <= 0) {
-            printf("Hata: Zaman dilimi en az 1 olmalidir!\n");
+        durum = tamsayi_oku(zaman_dilimi);
+        if (durum == -1) {
+            return 0;
         }
-    } while (*zaman_dilimi <= 0);
+        gecerli = (durum == 1 && *zaman_dilimi >= 1);
+        if (!gecerli) {
+            printf("Hata: Zaman dilimi en az 1 olan bir tam sayi olmalidir!\n");
+        }
+    } while (!gecerli);
+
+    return 1;
 }
 
 /*
@@ -417,9 +484,8 @@ void algoritmalari_karsilastir(float fcfs_bek, float sjf_bek, float rr_bek) {
     printf("\n===============================================\n");
     printf("         ALGORITMALARIN KARSILASTIRMASI        \n");
     printf("===============================================\n");
-    printf("FCFS Ortalama Bekleme        : %.2f\n", fcfs_bek);
-    printf("SJF Ortalama Bekleme         : %.2f\n", sjf_bek);
-    printf("Round Robin Ortalama Bekleme : %.2f\n", rr_bek);
+    printf("Ortalama Bekleme Suresi -> FCFS: %.2f | SJF: %.2f | Round Robin: %.2f\n",
+           fcfs_bek, sjf_bek, rr_bek);
 
     if (fcfs_bek <= sjf_bek && fcfs_bek <= rr_bek) {
         printf("En Dusuk Ortalama Bekleme Suresi: FCFS (%.2f)\n", fcfs_bek);
@@ -449,7 +515,10 @@ int main(void) {
     float rr_ort_bek = 0.0f;
 
     /* 1. Süreç verilerini bir kez oku */
-    surecleri_oku(&n, no, gelis, cpu, &zaman_dilimi);
+    if (surecleri_oku(&n, no, gelis, cpu, &zaman_dilimi) == 0) {
+        printf("\nGirdi beklenmedik sekilde sona erdi. Program kapatiliyor.\n");
+        return 1;
+    }
 
     /* 2. FCFS Algoritması */
     printf("\n===============================================\n");
